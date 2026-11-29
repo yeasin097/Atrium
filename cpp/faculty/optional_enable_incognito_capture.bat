@@ -1,6 +1,6 @@
 @echo off
-:: Atrium - one-time setup for each STUDENT lab PC.  Right-click -> Run as administrator.
-:: Works for both the Python and the C++ build (both produce AtriumClient.exe).
+:: OPTIONAL / ADVANCED - NOT required. Atrium works on students with NO admin rights.
+:: Run this (as admin) on a lab PC ONLY if you also want to capture private/incognito browsing.
 net session >nul 2>&1
 if errorlevel 1 (
   echo Please right-click this file and choose "Run as administrator".

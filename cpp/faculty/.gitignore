@@ -1,0 +1,7 @@
+*.exe
+*.o
+*.obj
+logs/
+watchlist.txt
+ignore.txt
+station.txt

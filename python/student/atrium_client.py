@@ -117,38 +117,23 @@ class DomainReporter:
 
 
 def dns_monitor(stop):
+    # No administrator rights are required or used here. Website capture comes from
+    # browser history (history_monitor) and window titles (window_monitor).
+    # As a BONUS only: if an administrator has separately switched on the Windows
+    # DNS-Client log on this PC, we also stream live domain lookups (this is the one
+    # thing that also sees private/incognito browsing). If the log is off, we simply
+    # do nothing - no prompt, no admin, no cache poking.
     rep = DomainReporter()
-    # Method 1 (preferred, works for normal users): DNS-Client event log.
-    # It must be switched on once per PC by an admin (client_setup.bat).
-    if dns_log_enabled():
-        newest = dns_log_query("*", ["/c:1", "/rd:true"])
-        last_id = newest[0][0] if newest else 0
-        while not stop.is_set():
-            for rid, name in dns_log_query(
-                    f"*[System[(EventID=3006) and (EventRecordID>{last_id})]]"):
-                last_id = max(last_id, rid)
-                if name:
-                    rep.report(name)
-            stop.wait(DNS_POLL_SEC)
+    if not dns_log_enabled():
         return
-    # Method 2: read the DNS cache (needs admin on newer Windows 11).
-    try:
-        run_quiet(["ipconfig", "/flushdns"])
-    except Exception:
-        pass
-    prev = read_dns_cache()
-    if not prev and "elevation" in run_quiet(["ipconfig", "/displaydns"]).lower():
-        push({"type": "notice", "text": "Website (DNS) logging is NOT enabled on this PC. "
-              "Only browser history and window titles are captured. Run client_setup.bat "
-              "as administrator once on this PC to fix."})
-        return
-    for n in prev:
-        rep.last[n] = time.time()
+    newest = dns_log_query("*", ["/c:1", "/rd:true"])
+    last_id = newest[0][0] if newest else 0
     while not stop.is_set():
-        cur = read_dns_cache()
-        for name in sorted(cur - prev):
-            rep.report(name)
-        prev = cur
+        for rid, name in dns_log_query(
+                f"*[System[(EventID=3006) and (EventRecordID>{last_id})]]"):
+            last_id = max(last_id, rid)
+            if name:
+                rep.report(name)
         stop.wait(DNS_POLL_SEC)
 
 
@@ -351,13 +336,13 @@ class Agent:
         pending = collections.deque(maxlen=50000)
         while not self.stop.is_set():
             try:
-                self.status_cb("Connecting to faculty PC...", "orange")
+                self.status_cb("Connecting to session...", "orange")
                 s = socket.create_connection((self.host, self.port), timeout=5)
                 s.settimeout(15)
                 s.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
                 self.sock = s
                 s.sendall(self.line(self.hello()))
-                self.status_cb("Connected - monitoring is active", "green")
+                self.status_cb("Connected to exam session", "green")
                 last_hb = 0.0
                 while not self.stop.is_set():
                     while pending:
@@ -411,7 +396,7 @@ class App:
         e.focus_set()
         e.bind("<Return>", lambda _: self.start())
 
-        tk.Label(self.frm, text="Session (choose yours):",
+        tk.Label(self.frm, text="Session (pick yours, or type the address on the instructor screen):",
                  font=("Segoe UI", 9)).pack(anchor="w", pady=(8, 0))
         self.srv_var = tk.StringVar(value=server_arg)
         self.faculties = {}
